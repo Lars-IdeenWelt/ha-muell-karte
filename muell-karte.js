@@ -1,6 +1,6 @@
 /* Müll-Karte für Home Assistant – Tonnen nebeneinander, mit Terminsuche und ICS-Upload */
 (() => {
-  const VERSION = "1.4.0";
+  const VERSION = "1.5.0";
   const DAYS_AHEAD = 400;
 
   const DEFAULT_BINS = [
@@ -601,18 +601,20 @@
     .up svg{width:22px;height:22px}
     button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .row{display:flex;flex-wrap:wrap;gap:6px}
-    .tile{flex:1 1 calc(58px*var(--s));min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 2px;border-radius:12px;border:2px solid transparent;box-sizing:border-box}
+    .tile{flex:1 1 calc(82px*var(--s));min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 2px;border-radius:12px;border:2px solid transparent;box-sizing:border-box}
     .now,.soon{background:color-mix(in srgb,var(--bin) 20%,transparent);border-color:var(--bin)}
     
     .none{opacity:.5}
-    .sym{--h:calc(72px*var(--s));--badge:calc(21px*var(--s));height:var(--h);display:grid;place-items:center}
+    .sym{--h:calc(88px*var(--s));--badge:calc(26px*var(--s));height:var(--h);display:grid;place-items:center}
     .sym>ha-icon{--mdc-icon-size:calc(var(--h)*.8)}${BIN_CSS}
-    .name{margin-top:6px;font-size:calc(1rem*var(--t));font-weight:500;line-height:1.2;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
-    .date,.rel{white-space:nowrap}.date{margin-top:3px;font-size:calc(.9rem*var(--t));font-variant-numeric:tabular-nums}
-    .rel{margin-top:3px;font-size:calc(.8rem*var(--t));color:var(--secondary-text-color)}
-    .soon .rel,.now .rel{padding:2px 10px;border-radius:99px;font-weight:600;background:var(--primary-text-color);color:var(--card-background-color,#fff)}
+    .name{margin-top:6px;font-size:calc(1.2rem*var(--t));font-weight:700;line-height:1.2;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+    .date,.rel{white-space:nowrap}.date{margin-top:3px;font-size:calc(1.1rem*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
+    .rel{margin-top:3px;font-size:calc(.98rem*var(--t));font-weight:500;color:var(--secondary-text-color)}
+    .soon .rel,.now .rel{padding:2px 10px;border-radius:99px;font-weight:700;background:var(--primary-text-color);color:var(--card-background-color,#fff)}
     .msg{margin:8px 4px}.err{color:var(--error-color)}
-    @container (max-width:400px){.sym{--h:calc(62px*var(--s));--badge:calc(18px*var(--s))}.row{gap:3px}.tile{padding:10px 0}.name{font-size:calc(.85rem*var(--t))}.date{font-size:calc(.78rem*var(--t))}.rel{font-size:calc(.7rem*var(--t))}.soon .rel,.now .rel{padding:2px 7px}}`;
+    @container (max-width:400px){.sym{--h:calc(78px*var(--s));--badge:calc(23px*var(--s))}.row{gap:3px}.tile{padding:10px 0;flex-basis:calc(74px*var(--s))}
+      .tile:first-child:nth-last-child(n+5):nth-last-child(-n+6),.tile:first-child:nth-last-child(n+5):nth-last-child(-n+6)~.tile{flex-basis:30%}
+      .name{font-size:calc(1.02rem*var(--t))}.date{font-size:calc(.98rem*var(--t))}.rel{font-size:calc(.86rem*var(--t))}.soon .rel,.now .rel{padding:2px 9px}}`;
 
   // ---------- Einstellungen ----------
   class MuellKarteEditor extends HTMLElement {

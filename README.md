@@ -6,7 +6,7 @@ Zeigt die Mülltonnen nebeneinander mit Typ und Datum. Heute steht ganz links, m
 
 Im dunklen Design auf dem Handy:
 
-<img src="https://raw.githubusercontent.com/Lars-IdeenWelt/ha-muell-karte/main/images/handy-dunkel.png" alt="Dieselbe Karte im dunklen Design auf dem Handy" width="350">
+<img src="https://raw.githubusercontent.com/Lars-IdeenWelt/ha-muell-karte/main/images/handy-dunkel.png" alt="Karte mit vier Tonnen im dunklen Design auf dem Handy" width="350">
 
 ## Installieren mit HACS
 
@@ -67,6 +67,6 @@ Alles geht über „Karte bearbeiten“: Tonnen hinzufügen, entfernen und sorti
 
 Soll ein Typ nicht erscheinen, bei der Tonne den Haken „Auf der Karte anzeigen“ entfernen. Ihre Einstellungen und Termine bleiben erhalten.
 
-Mit dem Regler „Größe“ (50 bis 200 %) werden Tonnen und Schrift kleiner oder größer. Passen große Tonnen nicht mehr in eine Reihe, rutschen sie in die nächste.
+Mit dem Regler „Größe“ (50 bis 200 %) werden Tonnen und Schrift kleiner oder größer. Passen die Tonnen nicht mehr in eine Reihe, rutschen sie in die nächste. Auf dem Handy ist das bei 100 % ab fünf Tonnen der Fall.
 
 <img src="https://raw.githubusercontent.com/Lars-IdeenWelt/ha-muell-karte/main/images/einstellungen.png" alt="Einstellungen der Tonnen mit Farbe, Deckel und Zeichen, daneben die Vorschau" width="700">
