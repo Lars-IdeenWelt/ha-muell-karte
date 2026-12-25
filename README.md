@@ -1,6 +1,6 @@
 # Müll-Karte für Home Assistant
 
-Zeigt die Mülltonnen nebeneinander mit Typ und Datum. Heute steht ganz links, morgen daneben. Termine kommen aus der Suche nach deinem Entsorger oder aus einer ICS-Datei.
+Zeigt die Mülltonnen nebeneinander mit Typ und Datum. Heute steht ganz links, morgen daneben. Termine kommen aus der Suche nach deinem Entsorger, aus einem ICS-Link oder aus einer ICS-Datei.
 
 <img src="https://raw.githubusercontent.com/Lars-IdeenWelt/ha-muell-karte/main/images/karte.png" alt="Karte mit fünf Tonnen, links die Gelbe Tonne für heute, daneben Bio für morgen" width="500">
 
@@ -31,17 +31,33 @@ Nach einem Update der Datei die URL auf `/local/muell-karte.js?v=2` ändern (dan
 ## Einrichten
 
 1. **Karte hinzufügen:** Browser neu laden, Dashboard bearbeiten → Karte hinzufügen → „Müllabfuhr“.
-2. **Termine holen:** In den Karteneinstellungen unter „Termine suchen“ den Ort, Landkreis oder Entsorger eingeben, den passenden Eintrag wählen und die Adresse ausfüllen. Die Termine aktualisieren sich danach von selbst.
+2. **Termine holen:** In den Karteneinstellungen einen der drei Wege wählen:
+
+| Weg | Zusatzintegration nötig? | Neue Termine |
+|---|---|---|
+| ICS-Link | nein | automatisch, Abruf einmal am Tag |
+| ICS-Datei | nein | einmal im Jahr neu hochladen |
+| Suche mit Adresse | ja, „Waste Collection Schedule“ | automatisch oder einmal im Jahr |
+
+### ICS-Link
+
+Den Link auf der Website des Entsorgers kopieren (oft „Kalender abonnieren“ oder „iCal“), unter „ICS-Link oder Datei“ einfügen und auf „Verbinden“ klicken. Die Karte richtet dafür „Remote Calendar“ ein, das in Home Assistant enthalten ist. Manche Links gelten nur für ein Jahr, dann den neuen einfügen.
+
+### ICS-Datei
+
+Auf „ICS-Datei hochladen“ klicken und die Datei des Entsorgers wählen. Den Kalender legt die Karte selbst an. Im neuen Jahr die neue Datei über den Pfeil oben rechts in der Karte hochladen, doppelte Termine werden übersprungen.
+
+### Suche mit Adresse
+
+Unter „Termine suchen“ den Ort, Landkreis oder Entsorger eingeben, den passenden Eintrag wählen und die Adresse ausfüllen.
 
 <img src="https://raw.githubusercontent.com/Lars-IdeenWelt/ha-muell-karte/main/images/terminsuche.png" alt="Terminsuche in den Karteneinstellungen mit Ort und Straße" width="700">
 
-### Voraussetzung für die Suche
+Die Suche nutzt die kostenlose Integration „Waste Collection Schedule“. Sie wird einmalig über HACS installiert: HACS öffnen → „Waste Collection Schedule“ suchen → Herunterladen → Home Assistant neu starten. Die Integration fragt den Entsorger oder dessen Dienstleister direkt ab.
 
-Die Suche nutzt die kostenlose Integration „Waste Collection Schedule“. Sie wird einmalig über HACS installiert: HACS öffnen → „Waste Collection Schedule“ suchen → Herunterladen → Home Assistant neu starten. Fehlt sie, zeigt die Karte beim Suchen einen Link dorthin.
+### Termine fest speichern
 
-### Nichts gefunden?
-
-Auf „ICS-Datei hochladen“ klicken und die Datei des Entsorgers wählen. Den Kalender legt die Karte selbst an. Im neuen Jahr die neue Datei über den Pfeil oben rechts in der Karte hochladen, doppelte Termine werden übersprungen.
+Kommen die Termine aus der Suche oder einem Link, kopiert „Termine fest speichern“ alle kommenden Termine in einen eigenen Kalender. Sie bleiben dann erhalten, auch wenn der Entsorger nicht erreichbar ist oder die Integration entfernt wird. Neue Termine kommen in diesem Fall nicht mehr von selbst: einmal im Jahr neu suchen und wieder speichern. Die Karte nutzt dafür denselben Kalender und überspringt doppelte Termine.
 
 ## Einstellen
 

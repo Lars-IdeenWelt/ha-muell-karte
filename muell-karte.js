@@ -1,6 +1,6 @@
 /* Müll-Karte für Home Assistant – Tonnen nebeneinander, mit Terminsuche und ICS-Upload */
 (() => {
-  const VERSION = "1.3.0";
+  const VERSION = "1.4.0";
   const DAYS_AHEAD = 400;
 
   const DEFAULT_BINS = [
@@ -178,11 +178,14 @@
     }
     throw new Error("Der Kalender wurde eingerichtet, ist aber noch nicht verfügbar. Wähle ihn gleich oben aus.");
   };
+  const freeName = (hass, base) => {
+    const names = Object.values(hass.states).map((s) => s.attributes.friendly_name);
+    let name = base; for (let n = 2; names.includes(name); n++) name = `${base} ${n}`;
+    return name;
+  };
   const createLocalCalendar = async (hass) => {
     const flow = await hass.callApi("POST", FLOW, { handler: "local_calendar" });
-    const names = Object.values(hass.states).map((s) => s.attributes.friendly_name);
-    let name = "Müllabfuhr"; for (let n = 2; names.includes(name); n++) name = `Müllabfuhr ${n}`;
-    const done = await hass.callApi("POST", `${FLOW}/${flow.flow_id}`, { calendar_name: name, import: "create_empty" });
+    const done = await hass.callApi("POST", `${FLOW}/${flow.flow_id}`, { calendar_name: freeName(hass, "Müllabfuhr"), import: "create_empty" });
     if (done.type !== "create_entry") throw new Error("Der lokale Kalender konnte nicht angelegt werden.");
     return waitForCalendar(hass, done.result.entry_id);
   };
@@ -205,9 +208,24 @@
         const future = events.filter((e) => e.date >= today());
         if (!events.length) throw new Error("In dieser Datei wurden keine Termine gefunden.");
         if (!future.length) throw new Error("Alle Termine in dieser Datei liegen in der Vergangenheit.");
-        this._create = !writable(this.hass, this.entity);
-        this._events = this._create ? [] : await fetchEvents(this.hass, this.entity);
-        this._upload = { file: file.name, events: future, unsupported, replace: false };
+        await this._prepare(file.name, future, unsupported);
+      } catch (e) { this._upload = { done: errorText(e), error: true }; }
+      this._renderPanel();
+    }
+    // Schreibt in den gewählten Kalender, sonst in den früher angelegten Speicher-Kalender, sonst in einen neuen.
+    async _prepare(file, events, unsupported) {
+      this._target = [this.entity, this.store].find((e) => e && writable(this.hass, e));
+      this._events = this._target ? await fetchEvents(this.hass, this._target) : [];
+      this._upload = { file, events, unsupported, replace: false };
+    }
+    async copyFrom(entity, name) {
+      if (this._upload?.busy) return;
+      this._upload = { busy: "Termine werden gelesen …" }; this._renderPanel();
+      try {
+        const seen = new Set();
+        const events = (await fetchEvents(this.hass, entity)).filter((e) => { const k = `${e.date}|${e.title}`; return e.title && !seen.has(k) && seen.add(k); }).map(({ title, date }) => ({ title, date }));
+        if (!events.length) throw new Error("In diesem Kalender stehen keine kommenden Termine.");
+        await this._prepare(`Termine aus „${name}“`, events, 0);
       } catch (e) { this._upload = { done: errorText(e), error: true }; }
       this._renderPanel();
     }
@@ -233,12 +251,12 @@
       } else {
         const p = this._plan(); const counts = {};
         u.events.forEach((e) => { counts[e.title] = (counts[e.title] || 0) + 1; });
-        const canDelete = !!((this.hass.states[this.entity]?.attributes.supported_features || 0) & 2);
+        const canDelete = !!((this.hass.states[this._target]?.attributes.supported_features || 0) & 2);
         const work = p.add.length || (u.replace && p.old.length);
         box.innerHTML = `<div class="box"><b>${esc(u.file)}</b>
           <div>${u.events.length} Termine, ${longDate(p.from)} bis ${longDate(p.to)}</div>
           <ul>${Object.entries(counts).map(([t, n]) => `<li>${n} × ${esc(t)}${this.bins.some((b) => matches(b, t)) ? "" : ` <em>(keiner Tonne zugeordnet)</em>`}</li>`).join("")}</ul>
-          <div>${p.add.length} neu, ${u.events.length - p.add.length} schon vorhanden</div>${this._create ? "<div>Dafür wird ein neuer lokaler Kalender „Müllabfuhr“ angelegt.</div>" : ""}
+          <div>${p.add.length} neu, ${u.events.length - p.add.length} schon vorhanden</div>${!this._target ? "<div>Dafür wird ein neuer lokaler Kalender „Müllabfuhr“ angelegt.</div>" : this._target !== this.entity ? `<div>Gespeichert wird im Kalender „${esc(this.hass.states[this._target].attributes.friendly_name || this._target)}“.</div>` : ""}
           ${u.unsupported ? `<div class="err">${u.unsupported} Serientermin(e) mit ungewöhnlicher Regel: nur der erste Termin wird übernommen.</div>` : ""}
           ${canDelete && p.old.length ? `<label><input type="checkbox" ${u.replace ? "checked" : ""}> ${p.old.length} alte Mülltermine in diesem Zeitraum löschen, die nicht in der Datei stehen</label>` : ""}
           <div class="btns"><button class="close">Abbrechen</button><button class="go" ${work ? "" : "disabled"}>Übernehmen</button></div></div>`;
@@ -249,13 +267,13 @@
     }
 
     async _import(plan) {
-      let entity_id = this.entity; const replace = this._upload.replace; let added = 0; let removed = 0;
+      let entity_id = this._target; const replace = this._upload.replace; let added = 0; let removed = 0;
       const status = (t) => { this._upload = { busy: t }; this._renderPanel(); };
       try {
-        if (this._create) {
-          status("Kalender wird angelegt …");
-          entity_id = this.entity = await createLocalCalendar(this.hass); this._create = false;
-          this.dispatchEvent(new CustomEvent("calendar-created", { detail: entity_id }));
+        if (!entity_id) { status("Kalender wird angelegt …"); entity_id = this._target = await createLocalCalendar(this.hass); }
+        if (entity_id !== this.entity) {
+          this.entity = this.store = entity_id;
+          this.dispatchEvent(new CustomEvent("calendar-changed", { detail: entity_id }));
         }
         for (const e of plan.add) {
           status(`Termine werden eingetragen … ${added + 1} von ${plan.add.length}`);
@@ -282,23 +300,61 @@
   const plain = (t) => t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
   class MuellSuche extends HTMLElement {
     constructor() {
-      super(); this.attachShadow({ mode: "open" }); this._query = ""; this._state = { step: "start" };
+      super(); this.attachShadow({ mode: "open" }); this._query = ""; this._url = ""; this._state = { step: "start" };
       this._ics = document.createElement("muell-ics");
-      this._ics.addEventListener("calendar-created", (e) => this._found(e.detail));
+      this._ics.addEventListener("calendar-changed", (e) => this._found(e.detail, { store: e.detail }));
       this._ics.addEventListener("imported", () => this.dispatchEvent(new CustomEvent("imported")));
     }
-    set hass(h) { this._hass = h; this._ics.hass = h; if (!this._drawn) this._render(); }
-    set entity(e) { this._ics.entity = e; }
+    set hass(h) { this._hass = h; this._ics.hass = h; if (!this._drawn) this._render(); else this._renderSave(); }
+    set entity(e) { this._ics.entity = e; this._renderSave(); }
+    set store(e) { this._ics.store = e; }
     set bins(b) { this._ics.bins = b; }
     connectedCallback() { clearTimeout(this._bye); }
     disconnectedCallback() { this._bye = setTimeout(() => { if (!this.isConnected) this._abort(); }, 1000); }
-    _found(entity) { this.dispatchEvent(new CustomEvent("calendar-found", { detail: entity })); }
+    _found(entity, more = {}) { this.dispatchEvent(new CustomEvent("calendar-found", { detail: { entity, ...more } })); }
     _abort() { const id = this._flow; this._flow = null; if (id) this._hass.callApi("DELETE", `${FLOW}/${id}`).catch(() => {}); }
     _go(state) { this._state = state; this._render(); }
     async _post(data) { const r = await this._hass.callApi("POST", `${FLOW}/${this._flow}`, data); if (r.type !== "form") this._flow = null; return r; }
 
+    // Nur für Kalender, in die man nicht schreiben kann (Entsorger oder ICS-Link).
+    _renderSave() {
+      const box = this.shadowRoot.querySelector(".save"); const entity = this._ics.entity; if (!box) return;
+      const st = this._hass.states[entity]; const name = st && !writable(this._hass, entity) ? st.attributes.friendly_name || entity : "";
+      if (box.dataset.for === name) return;
+      box.dataset.for = name;
+      box.innerHTML = name ? `<h3>Termine fest speichern</h3><div>Kopiert alle kommenden Termine in einen eigenen Kalender. Sie bleiben dann auch ohne die Verbindung erhalten. Neue Termine holst du einmal im Jahr mit einer neuen Suche.</div><button>Jetzt speichern</button>` : "";
+      box.querySelector("button")?.addEventListener("click", () => this._ics.copyFrom(entity, name));
+    }
+    async _connect() {
+      let url = this._url.trim().replace(/^webcals?:/i, "https:"); this._linkError = "";
+      try { if (!/^https?:$/.test(new URL(url).protocol)) url = ""; } catch { url = ""; }
+      if (!url) { this._linkError = "Das ist kein gültiger Link. Er muss mit https:// oder webcal:// beginnen."; return this._render(); }
+      this._abort(); this._ics.reset(); this._go({ step: "busy", text: "ICS-Link wird geprüft …" });
+      try {
+        const flow = await this._hass.callApi("POST", FLOW, { handler: "remote_calendar" }); this._flow = flow.flow_id;
+        const r = await this._post({ calendar_name: freeName(this._hass, "Müllabfuhr ICS-Link"), url, verify_ssl: true });
+        if (r.type === "create_entry") {
+          const entity = await waitForCalendar(this._hass, r.result.entry_id);
+          this._url = ""; this._found(entity); return this._go({ step: "done", title: "ICS-Link" });
+        }
+        const key = r.type === "abort" ? r.reason : r.step_id === "auth" ? "auth" : r.errors?.base;
+        this._linkError = {
+          already_configured: "Dieser Link ist schon eingerichtet. Wähle oben den passenden Kalender aus.",
+          auth: "Dieser Link verlangt eine Anmeldung. Richte ihn unter Einstellungen → Geräte & Dienste mit „Remote Calendar“ ein.",
+          forbidden: "Der Server des Entsorgers lehnt den Abruf ab. Lade die ICS-Datei stattdessen selbst hoch.",
+          timeout_connect: "Der Server hat nicht rechtzeitig geantwortet. Versuche es später noch einmal.",
+          cannot_connect: "Der Link ist nicht erreichbar. Prüfe, ob er vollständig ist.",
+          invalid_ics_file: "Hinter dem Link steckt kein lesbarer Kalender. Kopiere den direkten Link zur ICS-Datei.",
+        }[key] || `Der Link konnte nicht eingerichtet werden (${key}).`;
+      } catch (e) {
+        this._linkError = e?.status_code === 404 ? "Dein Home Assistant kennt „Remote Calendar“ noch nicht. Aktualisiere Home Assistant oder lade die ICS-Datei hoch." : errorText(e);
+      }
+      this._abort(); this._go({ step: "start" });
+    }
+
     async _start() {
       const query = this._query.trim(); if (!query) return;
+      this._linkError = "";
       this._ics.reset(); this._go({ step: "busy", text: "Entsorger werden gesucht …" });
       try {
         this._abort();
@@ -388,10 +444,10 @@
       if (s.step === "busy") body = `<div role="status">${esc(s.text)}</div>`;
       if (s.step === "hits") body = s.hits.length
         ? `<div>Welcher Eintrag passt?</div><div class="hits">${s.hits.slice(0, 15).map((h) => `<button>${esc(h.title)} <small>${esc(h.module)}</small></button>`).join("")}</div>${s.hits.length > 15 ? `<div>${s.hits.length - 15} weitere Treffer. Gib den Namen genauer ein.</div>` : ""}<div>Nicht dabei? ${upload}</div>`
-        : `<div role="status">Zu „${esc(s.query)}“ wurde nichts gefunden. Versuche den Landkreis oder den Namen des Entsorgers, oder lade die Termine selbst hoch.</div>${upload}`;
-      if (s.step === "missing") body = `<div role="status">Für die Suche fehlt die kostenlose Integration „Waste Collection Schedule“. Installiere sie über HACS und starte Home Assistant neu. Ohne sie kannst du eine ICS-Datei hochladen.</div><div class="btns"><a href="${HACS_LINK}" target="_blank" rel="noreferrer">In HACS öffnen</a>${upload}</div>`;
+        : `<div role="status">Zu „${esc(s.query)}“ wurde nichts gefunden. Versuche den Landkreis oder den Namen des Entsorgers, oder nutze unten einen ICS-Link oder eine ICS-Datei.</div>${upload}`;
+      if (s.step === "missing") body = `<div role="status">Für die Suche fehlt die kostenlose Integration „Waste Collection Schedule“. Installiere sie über HACS und starte Home Assistant neu. Ohne sie kannst du unten einen ICS-Link einfügen oder eine ICS-Datei hochladen.</div><div class="btns"><a href="${HACS_LINK}" target="_blank" rel="noreferrer">In HACS öffnen</a>${upload}</div>`;
       if (s.step === "error") body = `<div class="err" role="alert">${esc(s.text)}</div><div>Du kannst es noch einmal versuchen oder die Termine selbst hochladen.</div>${upload}`;
-      if (s.step === "done") body = `<div role="status">Gefunden! Die Termine von „${esc(s.title)}“ sind verbunden und aktualisieren sich von selbst.</div>`;
+      if (s.step === "done") body = `<div role="status">Gefunden! Die Termine von „${esc(s.title)}“ sind verbunden und aktualisieren sich von selbst. Klicke zum Übernehmen unten rechts auf „Speichern“.</div>`;
       if (s.step === "form") {
         const errs = [...this._formErrors(s.form), ...(s.fail ? [s.fail] : [])];
         body = `<b>${esc(s.title)}</b>${errs.map((e) => `<div class="err" role="alert">${esc(e)}</div>`).join("")}<div class="err miss" role="alert"></div>
@@ -400,8 +456,16 @@
       }
       this.shadowRoot.innerHTML = `<style>${EDITOR_CSS}${SEARCH_CSS}</style><h3>Termine suchen</h3>
         <form class="find"><input aria-label="Ort, Landkreis oder Entsorger" placeholder="Ort, Landkreis oder Entsorger" value="${esc(this._query)}"><button ${s.step === "busy" ? "disabled" : ""}>Suchen</button></form>
-        ${s.step === "start" ? `<div>Oder selbst ${upload}</div>` : `<div class="res">${body}</div>`}`;
-      const root = this.shadowRoot; root.append(this._ics);
+        ${s.step === "start" ? "" : `<div class="res">${body}</div>`}
+        <h3>ICS-Link oder Datei</h3><div>Viele Entsorger bieten ihren Kalender als Link an („Kalender abonnieren“). Dafür brauchst du keine Zusatzintegration.</div>
+        <form class="find link"><input aria-label="ICS-Link" inputmode="url" placeholder="https://… oder webcal://…" value="${esc(this._url)}"><button ${s.step === "busy" ? "disabled" : ""}>Verbinden</button></form>
+        ${this._linkError ? `<div class="err" role="alert">${esc(this._linkError)}</div>` : ""}
+        ${s.step === "start" || s.step === "done" || s.step === "busy" ? `<div>Oder ${upload}</div>` : ""}
+        <div class="save"></div>`;
+      const root = this.shadowRoot; root.append(this._ics); this._renderSave();
+      const link = root.querySelector(".link");
+      link.querySelector("input").addEventListener("input", (e) => { this._url = e.target.value; });
+      link.addEventListener("submit", (e) => { e.preventDefault(); this._connect(); });
       const find = root.querySelector(".find");
       find.querySelector("input").addEventListener("input", (e) => { this._query = e.target.value; });
       find.addEventListener("submit", (e) => { e.preventDefault(); this._start(); });
@@ -422,6 +486,7 @@
   const SEARCH_CSS = `
     :host{gap:10px;padding:12px;border:1px solid var(--divider-color);border-radius:12px}h3{margin:0}
     .find{display:flex;gap:8px}.find input{flex:1;min-width:0}
+    .save{display:flex;flex-direction:column;align-items:flex-start;gap:8px;line-height:1.45}.save:empty{display:none}
     .res{display:flex;flex-direction:column;align-items:stretch;gap:12px;line-height:1.45;overflow-wrap:anywhere}.res>.ics{align-self:flex-start}
     .hits{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}.hits button{text-align:left;flex:none}
     small{color:var(--secondary-text-color)}.err{color:var(--error-color)}.err:empty{display:none}
@@ -554,8 +619,8 @@
     constructor() { super(); this.attachShadow({ mode: "open" });
       this._search = document.createElement("muell-suche");
       this._search.addEventListener("calendar-found", (e) => {
-        this._pending = { entity: e.detail, old: this._config.entity || "", until: Date.now() + 8000 };
-        this._set({ entity: e.detail }, true); this._loadTitles();
+        this._pending = { patch: e.detail, old: this._config.entity || "", until: Date.now() + 8000 };
+        this._set(e.detail, true); this._loadTitles();
       });
       this._search.addEventListener("imported", () => this._loadTitles()); }
     setConfig(config) {
@@ -567,7 +632,7 @@
       const pend = this._pending;
       if (pend && Date.now() < pend.until && (config.entity || "") === pend.old) {
         clearTimeout(this._retry);
-        this._retry = setTimeout(() => { if (this._pending === pend && this._config.entity !== pend.entity) { this._set({ entity: pend.entity }, true); this._loadTitles(); } }, 200);
+        this._retry = setTimeout(() => { if (this._pending === pend && this._config.entity !== pend.patch.entity) { this._set(pend.patch, true); this._loadTitles(); } }, 200);
       }
       this._render();
       if (entityChanged) this._loadTitles();
@@ -616,7 +681,7 @@
         </fieldset>`).join("")}
         <button class="add">Tonne hinzufügen</button><div class="unmatched"></div>`;
       const root = this.shadowRoot;
-      this._search.entity = c.entity; this._search.bins = bins; root.querySelector(".search").replaceWith(this._search);
+      this._search.entity = c.entity; this._search.store = c.store; this._search.bins = bins; root.querySelector(".search").replaceWith(this._search);
       root.querySelectorAll("[data-c]").forEach((el) => el.addEventListener("change", () => {
         const key = el.dataset.c;
         if (key === "entity") this._pending = null;
