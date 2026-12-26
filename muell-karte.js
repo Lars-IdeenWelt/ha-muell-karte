@@ -1,6 +1,6 @@
 /* Müll-Karte für Home Assistant – Tonnen nebeneinander, mit Terminsuche und ICS-Upload */
 (() => {
-  const VERSION = "1.5.0";
+  const VERSION = "1.5.1";
   const DAYS_AHEAD = 400;
 
   const DEFAULT_BINS = [
@@ -151,7 +151,7 @@
     const body = "M14 27h52l-5.4 54.5a5.5 5.5 0 0 1-5.5 5H24.900a5.500 5.500 0 0 1-5.500-5z";
     const lid = "M8 26v-3c0-7 5-11 13-12 12-2 26-2 38 0 8 1 13 5 13 12v3a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z";
     const wheel = (x) => `<rect x="${x}" y="74" width="10" height="17" rx="4" fill="#24282c"/><rect x="${x + 2.5}" y="77" width="2" height="11" rx="1" fill="#fff" fill-opacity=".18"/>`;
-    return `<div class="bin"><svg viewBox="0 0 80 96" aria-hidden="true"><defs>
+    return `<div class="bin"><svg viewBox="0 8 80 87" aria-hidden="true"><defs>
       <linearGradient id="${g}a"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".2" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
       <linearGradient id="${g}b" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs>
       <ellipse cx="40" cy="91" rx="31" ry="3" fill="#000" fill-opacity=".16"/>${wheel(14)}${wheel(56)}
@@ -164,8 +164,8 @@
       </svg>${badge ? `<ha-icon icon="${esc(badge)}" style="color:${isLight(c) ? "rgba(0,0,0,.68)" : "rgba(255,255,255,.94)"}"></ha-icon>` : ""}</div>`;
   };
   const BIN_CSS = `
-    .bin{position:relative;height:var(--h);width:calc(var(--h)*80/96)}.bin svg{display:block;width:100%;height:100%}
-    .bin ha-icon{position:absolute;left:50%;top:59%;transform:translate(-50%,-50%);width:var(--badge);height:var(--badge);--mdc-icon-size:var(--badge);display:flex}`;
+    .bin{position:relative;height:var(--h);width:calc(var(--h)*80/87)}.bin svg{display:block;width:100%;height:100%}
+    .bin ha-icon{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);width:var(--badge);height:var(--badge);--mdc-icon-size:var(--badge);display:flex}`;
 
   // ---------- Home-Assistant-Hilfen ----------
   const FLOW = "config/config_entries/flow";
@@ -592,27 +592,27 @@
     .btns button:disabled{opacity:.45;cursor:default}`;
 
   const CARD_CSS = `
-    ha-card{container-type:inline-size;padding:12px;color:var(--primary-text-color)}
-    .head{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 4px 8px}
-    .title{font-size:1.15rem;font-weight:500}
+    ha-card{container-type:inline-size;padding:8px;color:var(--primary-text-color)}
+    .head{display:flex;align-items:center;justify-content:space-between;min-height:24px;padding:0 4px 4px}
+    .title{font-size:1.1rem;line-height:1.3;font-weight:500}
     button{font:inherit;cursor:pointer}
-    .up{display:grid;place-items:center;width:40px;height:40px;margin:-4px -4px -4px auto;padding:0;border:0;border-radius:50%;background:none;color:var(--secondary-text-color)}
+    .up{display:grid;place-items:center;width:40px;height:40px;margin:-8px -8px -8px auto;padding:0;border:0;border-radius:50%;background:none;color:var(--secondary-text-color)}
     .up:hover{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
-    .up svg{width:22px;height:22px}
+    .up svg{width:20px;height:20px}
     button:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .row{display:flex;flex-wrap:wrap;gap:6px}
-    .tile{flex:1 1 calc(82px*var(--s));min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 2px;border-radius:12px;border:2px solid transparent;box-sizing:border-box}
+    .tile{flex:1 1 calc(82px*var(--s));min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 2px;border-radius:12px;border:2px solid transparent;box-sizing:border-box}
     .now,.soon{background:color-mix(in srgb,var(--bin) 20%,transparent);border-color:var(--bin)}
     
     .none{opacity:.5}
-    .sym{--h:calc(88px*var(--s));--badge:calc(26px*var(--s));height:var(--h);display:grid;place-items:center}
-    .sym>ha-icon{--mdc-icon-size:calc(var(--h)*.8)}${BIN_CSS}
-    .name{margin-top:6px;font-size:calc(1.2rem*var(--t));font-weight:700;line-height:1.2;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
-    .date,.rel{white-space:nowrap}.date{margin-top:3px;font-size:calc(1.1rem*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
+    .sym{--h:calc(80px*var(--s));--badge:calc(26px*var(--s));height:var(--h);display:grid;place-items:center}
+    .sym>ha-icon{--mdc-icon-size:calc(var(--h)*.88)}${BIN_CSS}
+    .name{margin-top:4px;font-size:calc(1.2rem*var(--t));font-weight:700;line-height:1.15;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+    .date,.rel{white-space:nowrap}.date{margin-top:1px;font-size:calc(1.1rem*var(--t));font-weight:600;font-variant-numeric:tabular-nums}
     .rel{margin-top:3px;font-size:calc(.98rem*var(--t));font-weight:500;color:var(--secondary-text-color)}
     .soon .rel,.now .rel{padding:2px 10px;border-radius:99px;font-weight:700;background:var(--primary-text-color);color:var(--card-background-color,#fff)}
     .msg{margin:8px 4px}.err{color:var(--error-color)}
-    @container (max-width:400px){.sym{--h:calc(78px*var(--s));--badge:calc(23px*var(--s))}.row{gap:3px}.tile{padding:10px 0;flex-basis:calc(74px*var(--s))}
+    @container (max-width:400px){.sym{--h:calc(71px*var(--s));--badge:calc(23px*var(--s))}.row{gap:3px}.tile{padding:6px 0;flex-basis:calc(74px*var(--s))}
       .tile:first-child:nth-last-child(n+5):nth-last-child(-n+6),.tile:first-child:nth-last-child(n+5):nth-last-child(-n+6)~.tile{flex-basis:30%}
       .name{font-size:calc(1.02rem*var(--t))}.date{font-size:calc(.98rem*var(--t))}.rel{font-size:calc(.86rem*var(--t))}.soon .rel,.now .rel{padding:2px 9px}}`;
 
@@ -726,7 +726,7 @@
     fieldset{display:flex;flex-direction:column;gap:12px;margin:0;padding:12px;border:1px solid var(--divider-color);border-radius:12px;min-width:0}
     .off>:not(.chk){opacity:.5}
     .top{display:flex;align-items:center;gap:12px}.top label{flex:1}
-    .pre{width:48px;height:54px;display:grid;place-items:center}.pre{--h:54px;--badge:16px}.pre>ha-icon{--mdc-icon-size:44px}${BIN_CSS}
+    .pre{width:48px;height:54px;display:grid;place-items:center}.pre{--h:49px;--badge:16px}.pre>ha-icon{--mdc-icon-size:44px}${BIN_CSS}
     .grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
     .acts{display:flex;flex-wrap:wrap;gap:8px}
     button{font:inherit;font-size:.9rem;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;background:none;color:inherit;cursor:pointer}
